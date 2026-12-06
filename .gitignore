@@ -1,0 +1,17 @@
+node_modules
+.next
+.vercel
+out
+build
+dist
+.env*
+!.env.example
+coverage
+.DS_Store
+*.tsbuildinfo
+*.log
+backups/
+*.backup
+*.backup.*
+myfinance-backup*.json
+myfinance-movimenti*.csv

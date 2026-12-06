@@ -1,0 +1,16 @@
+import {defaultPaySettings,type PaySettings} from './pay-period.ts';
+export type Tx={id:string;description:string;amount:number;date:string;type:'income'|'expense'|'transfer'|'investment'|'saving'|'debt';category:string;account:string;toAccount?:string;note:string;shared:boolean;personalShare:number;periodKey?:string;recurring?:string;principal?:number;interest?:number};
+export type Account={id:string;name:string;type:string;openingBalance:number;balance:number;updatedAt:string};
+export type Plan={id:string;name:string;amount:number;frequency:string;nextDate:string;status:string;paid:number};
+export type FinanceData={transactions:Tx[];accounts:Account[];settings:PaySettings;emergencyGoal:number;emergencyBalance:number;budget:number;warningPercent:number;financialYearStartMonth:number;categoryBudgets:Record<string,number>;investmentValue:number;investmentPaid:number;plans:Plan[];debts:{id:string;name:string;initial:number;remaining:number;installment:number;tan:number;taeg:number;months:number;start:string}[];funds:{id:string;name:string;goal:number;balance:number;due:string}[]};
+const today=()=>new Date().toISOString().slice(0,10);
+export const initialData:FinanceData={transactions:[],accounts:[{id:'main',name:'Conto corrente principale',type:'Conto corrente',openingBalance:0,balance:0,updatedAt:today()},{id:'tr',name:'Trade Republic',type:'Broker',openingBalance:0,balance:0,updatedAt:today()},{id:'cash',name:'Contanti',type:'Contanti',openingBalance:0,balance:0,updatedAt:today()}],settings:defaultPaySettings,emergencyGoal:6000,emergencyBalance:0,budget:1800,warningPercent:80,financialYearStartMonth:0,categoryBudgets:{},investmentValue:0,investmentPaid:0,plans:[{id:'world',name:'MSCI World',amount:40,frequency:'Mensile',nextDate:'',status:'Attivo',paid:0},{id:'bonds',name:'Global Aggregate Bond',amount:10,frequency:'Mensile',nextDate:'',status:'Attivo',paid:0},{id:'india',name:'FTSE India',amount:10,frequency:'Mensile',nextDate:'',status:'Attivo',paid:0}],debts:[],funds:[]};
+const KEY='myfinance-v1',DEMO_KEY='myfinance-demo-v1',MODE_KEY='myfinance-storage-mode';
+export type StorageMode='real'|'demo';
+export function loadStorageMode():StorageMode{return typeof window!=='undefined'&&localStorage.getItem(MODE_KEY)==='demo'?'demo':'real'}
+export function loadData(mode:StorageMode='real'):FinanceData{if(typeof window==='undefined')return initialData;try{const x=localStorage.getItem(mode==='demo'?DEMO_KEY:KEY);return x?{...initialData,...JSON.parse(x)}:initialData}catch{return initialData}}
+export function saveData(d:FinanceData,mode:StorageMode='real'){localStorage.setItem(mode==='demo'?DEMO_KEY:KEY,JSON.stringify(d));localStorage.setItem(MODE_KEY,mode)}
+export function activateStorageMode(mode:StorageMode){localStorage.setItem(MODE_KEY,mode)}
+export function removeDemoData(){localStorage.removeItem(DEMO_KEY);localStorage.setItem(MODE_KEY,'real')}
+export const expenseCategories=['Casa','Bollette','Alimentari','Trasporti','Auto','Salute','Shopping','Abbigliamento','Ristoranti','Tempo libero','Abbonamenti','Viaggi','Regali','Imprevisti','Rate','Altro'];
+export const incomeCategories=['Stipendio','Tredicesima','Quattordicesima','Rimborsi','Entrate extra','Interessi','Altro'];
