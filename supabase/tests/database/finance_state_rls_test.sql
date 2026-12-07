@@ -32,7 +32,11 @@ select throws_ok($sql$select * from public.save_finance_state(2,$payload${"accou
 select throws_ok($sql$select * from public.save_finance_state(2,'{}'::jsonb)$sql$,'22023',null,'RPC rejects malformed JSON shape');
 select throws_ok($sql$select * from public.save_finance_state(2,$payload${"accounts":[{"id":"a","name":"A","type":"checking","openingBalance":0,"balance":0,"updatedAt":"2026-12-07"}],"transactions":[{"id":"t","description":"bad","amount":-1,"date":"2026-12-07","type":"expense","category":"Casa","account":"a","note":"","shared":false,"personalShare":0}],"settings":{"payDay":27,"advanceWeekends":true,"advanceHolidays":true,"holidays":[],"overrides":{}},"emergencyGoal":6000,"emergencyBalance":0,"budget":101,"warningPercent":80,"financialYearStartMonth":0,"categoryBudgets":{},"investmentValue":0,"investmentPaid":0,"plans":[],"debts":[],"funds":[],"recurringPayments":[],"recurringOccurrences":[]}$payload$::jsonb)$sql$,'22023',null,'RPC rejects negative transaction amounts');
 select throws_ok($sql$select * from public.save_finance_state(2,$payload${"accounts":[{"id":"a","name":"A","type":"checking","openingBalance":0,"balance":0,"updatedAt":"2026-02-30"}],"transactions":[],"settings":{"payDay":27,"advanceWeekends":true,"advanceHolidays":true,"holidays":[],"overrides":{}},"emergencyGoal":6000,"emergencyBalance":0,"budget":101,"warningPercent":80,"financialYearStartMonth":0,"categoryBudgets":{},"investmentValue":0,"investmentPaid":0,"plans":[],"debts":[],"funds":[],"recurringPayments":[],"recurringOccurrences":[]}$payload$::jsonb)$sql$,'22023',null,'RPC rejects impossible calendar dates');
+reset role;
 select is((select payload->>'budget' from public.finance_state where user_id='f1000000-0000-4000-8000-000000000002'),'200','user A writes do not alter user B data');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','f1000000-0000-4000-8000-000000000001',true);
+select set_config('request.jwt.claims',jsonb_build_object('sub','f1000000-0000-4000-8000-000000000001','role','authenticated','auth_time',floor(extract(epoch from now()))::bigint)::text,true);
 
 reset role;
 set local role authenticated;
@@ -40,7 +44,11 @@ select set_config('request.jwt.claim.sub','f1000000-0000-4000-8000-000000000002'
 select set_config('request.jwt.claims',jsonb_build_object('sub','f1000000-0000-4000-8000-000000000002','role','authenticated','auth_time',floor(extract(epoch from now()))::bigint)::text,true);
 select is((select count(*)::integer from public.finance_state where user_id='f1000000-0000-4000-8000-000000000001'),0,'user B cannot read user A');
 select is((select revision::integer from public.save_finance_state(1,'{"accounts":[{"id":"b","name":"B2","type":"checking","openingBalance":0,"balance":0,"updatedAt":"2026-12-07"}],"transactions":[],"settings":{"payDay":27,"advanceWeekends":true,"advanceHolidays":true,"holidays":[],"overrides":{}},"emergencyGoal":6000,"emergencyBalance":0,"budget":201,"warningPercent":80,"financialYearStartMonth":0,"categoryBudgets":{},"investmentValue":0,"investmentPaid":0,"plans":[],"debts":[],"funds":[],"recurringPayments":[],"recurringOccurrences":[]}')),2,'user B can save its own row');
+reset role;
 select is((select payload->>'budget' from public.finance_state where user_id='f1000000-0000-4000-8000-000000000001'),'101','user B save leaves user A unchanged');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','f1000000-0000-4000-8000-000000000002',true);
+select set_config('request.jwt.claims',jsonb_build_object('sub','f1000000-0000-4000-8000-000000000002','role','authenticated','auth_time',floor(extract(epoch from now()))::bigint)::text,true);
 select throws_ok($sql$update public.finance_state set user_id='f1000000-0000-4000-8000-000000000001' where user_id='f1000000-0000-4000-8000-000000000002'$sql$,'42501',null,'client cannot reassign the owner id');
 select throws_ok($sql$delete from public.finance_state where user_id='f1000000-0000-4000-8000-000000000001'$sql$,'42501',null,'user B cannot delete user A');
 
