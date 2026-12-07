@@ -1,112 +1,128 @@
-# Preparazione migrazione Supabase remota
+# Preparazione migrazione Supabase remota — MYFINANCE
 
-## Stato
+**Data controllo:** 7 dicembre 2026
+**Stato:** verifiche e dry-run completati; migrazione non applicata.
+**Perimetro:** progetto `myfinance` identificato tramite Supabase CLI autenticata. Nessun accesso al vecchio progetto.
 
-Questa è una revisione preparatoria. Non sono stati eseguiti collegamenti al progetto Supabase remoto, backup remoti, dry-run remoti o applicazioni SQL.
+## 1. Identità del progetto
 
-La migrazione locale [`202612070001_finance_state.sql`](../supabase/migrations/202612070001_finance_state.sql) è l'unica migrazione presente. Lo stato Git al momento della revisione mostrava una modifica locale precedente:
+| Campo | Valore verificato |
+| --- | --- |
+| Nome esatto | `myfinance` |
+| Project Ref | `ycbfntthouabvsfwvddx` |
+| Regione API | `eu-central-1` |
+| Regione visualizzata | Frankfurt |
+| Stato | `ACTIVE_HEALTHY` |
+| Ambiente del database | `production` |
+| CLI | Supabase CLI 3.5.0 |
+
+Il Project Ref è stato selezionato dall’elenco dei progetti dell’account CLI usando il nome esatto `myfinance`; i comandi che hanno interrogato il database hanno inoltre riportato il nome e lo stesso Ref come target. Le operazioni remote hanno specificato esplicitamente `--remote=ycbfntthouabvsfwvddx` per non dipendere dal collegamento locale.
+
+La CLI ha mostrato durante `projects list` l’avviso che il repository non ha un Ref locale collegato. Non è stato eseguito `supabase link`: i controlli hanno usato sempre il Ref esplicito sopra, verificato sul progetto corretto.
+
+## 2. Piano e vincoli economici
+
+La CLI `projects list` ha esposto nome, Ref, regione e stato, ma non il piano di fatturazione. Non ho quindi potuto verificare indipendentemente dal dashboard che il progetto sia sul piano Free.
+
+Non sono stati eseguiti upgrade, attivati add-on, trial o servizi a pagamento. I controlli SQL sono stati in sola lettura; il dump e il dry-run non hanno modificato il database. Prima dell’applicazione occorre verificare nel dashboard che il progetto sia ancora sul piano Free.
+
+## 3. Cronologia e stato remoto
+
+La lettura `supabase migration list --remote=ycbfntthouabvsfwvddx` ha riportato:
+
+| Migrazione | Stato locale | Stato remoto |
+| --- | --- | --- |
+| `202612070001_finance_state.sql` | Presente, versione `202612070001` | Non applicata |
+
+La tabella di cronologia `supabase_migrations.schema_migrations` non esiste nel database remoto. La lista non ha mostrato migrazioni applicate.
+
+Una query SQL `--read-only` ha verificato il baseline degli schemi interessati dalla migrazione:
+
+| Verifica | Risultato |
+| --- | --- |
+| Schema `public` | Presente |
+| Schema `private` | Assente |
+| Tabelle applicative in `public` e `private` | Nessuna |
+| `public.finance_state` | Assente |
+| Cronologia migrazioni | Assente |
+| Conteggio aggregato di utenti Auth | 1 |
+
+Il contenuto della riga Auth non è stato letto. Non verranno eliminati o modificati utenti Auth. Con nessuna tabella applicativa negli schemi verificati e senza `finance_state`, non risultano dati finanziari applicativi da preservare nel database. L’account Auth esistente resta invece intatto.
+
+Il catalogo read-only (nome progetto/Ref, regione, schemi/tabelle presenti, esistenza di `finance_state`, presenza cronologia e conteggio Auth aggregato) è stato salvato fuori dal repository in:
 
 ```text
- M supabase/tests/database/finance_state_rls_test.sql
+/private/tmp/myfinance-pre-migration-20261207/baseline.json
 ```
 
-## Compatibilità e dipendenze
+Questo è un manifest metadata-only, non un dump completo del database.
 
-La migrazione è predisposta per un nuovo database Supabase PostgreSQL. Dipende da oggetti standard Supabase Auth:
+## 4. Backup
 
-- schema `auth` e tabella `auth.users`;
-- funzioni `auth.uid()` e `auth.jwt()`;
-- ruoli `anon` e `authenticated`.
+È stato tentato il dump dello schema con il comando:
 
-Usa inoltre `jsonb`, `plpgsql` e funzioni `pg_catalog`, senza richiedere estensioni o ruoli personalizzati. Il ruolo che applica la migrazione deve avere i privilegi necessari per creare oggetti in `public` e `private`, configurare privilegi e policy e riferirsi ad `auth.users`.
+```bash
+npx supabase db dump --remote=ycbfntthouabvsfwvddx --file /private/tmp/myfinance-pre-migration-20261207/schema.sql
+```
 
-## Oggetti creati o modificati
+Il dump **non è riuscito**: `pg_dump` 15.20 ha rifiutato il database PostgreSQL 17.12 per incompatibilità di versione. Il file vuoto prodotto dal tentativo è stato rimosso. Non è stato creato un dump né dello schema né dei dati.
 
-| Oggetto | Operazione ed effetto |
+### Preparazione del client compatibile
+
+- Immagine ufficiale Docker verificata: `docker.io/library/postgres:17`.
+- Digest locale dell’immagine: `sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9`.
+- Versione verificata nel container: `pg_dump (PostgreSQL) 17.12 (Debian 17.12-1.pgdg13+1)`.
+- È stato predisposto fuori dal repository lo script `/private/tmp/myfinance-pre-migration-20261207/create-postgresql17-dumps.sh`. `bash -n` è superato.
+- Lo script richiede in input nascosto la connection string Session Pooler copiata dal dashboard del progetto corretto. Verifica username `postgres.ycbfntthouabvsfwvddx`, porta `5432`, database `postgres` e host pooler; non mostra né scrive la credenziale. Non invoca la Management API e non cambia password o configurazioni remote.
+- L’accesso diretto con password non è stato eseguito perché la password del database non è disponibile nell’ambiente locale. La credenziale non è stata richiesta in chat.
+
+### Stato dei dump e perimetro
+
+**I dump non sono ancora stati creati.** Occorre eseguire localmente lo script sopra, fornendo la connection string tramite il prompt nascosto. Lo script genera `schema-postgresql17.sql` e `data-postgresql17.sql` solo se non esistono già, usa PostgreSQL 17.12 e prova entrambi i file ripristinandoli in un container PostgreSQL temporaneo locale. Il salvataggio definitivo avviene solo dopo il ripristino riuscito; i file restano in `/private/tmp/myfinance-pre-migration-20261207/` con permessi restrittivi.
+
+Il comando limita esplicitamente il dump allo schema `public` (`--schema=public`). Di conseguenza `auth` è **escluso**, così come ogni schema diverso da `public`, incluse le tabelle interne Supabase e gli schemi che il server potrebbe esporre; `private` era assente al controllo iniziale. Il conteggio Auth aggregato era 1, ma nessun dato Auth è stato letto o esportato. È un backup logico mirato agli oggetti applicativi in `public`, non un backup integrale degli schemi gestiti da Supabase. Se occorre preservare Auth, usare il backup/export ufficiale appropriato senza modificare utenti.
+
+Il baseline metadata-only non sostituisce i dump. Fino alla loro creazione e validazione, il prerequisito backup rimane **bloccante** e la migrazione non va applicata.
+
+## 5. Dry-run
+
+È stato eseguito il dry-run sul target esplicito:
+
+```bash
+npx supabase db push --remote=ycbfntthouabvsfwvddx --dry-run
+```
+
+Risultato:
+
+- Target riconosciuto: progetto `myfinance`, Ref `ycbfntthouabvsfwvddx`, ambiente `production`.
+- Dry-run confermato: nessuna migrazione inviata al database.
+- Unico file proposto: `202612070001_finance_state.sql`.
+- Seed: nessuno.
+- Ruoli aggiuntivi: nessuno.
+
+La migrazione corrisponde al file locale `supabase/migrations/202612070001_finance_state.sql`. Non sono state applicate istruzioni SQL.
+
+## 6. Modifiche remote e sicurezza
+
+- Nessuna migrazione applicata.
+- Nessuna tabella, policy o funzione remota creata o modificata.
+- Nessun utente Auth creato, eliminato o modificato.
+- Nessun dato finanziario letto; le query hanno restituito solo metadati e conteggi aggregati.
+- Nessuna credenziale, password, chiave o token inserito nel repository o in questo rapporto.
+- Nessun backup è stato salvato in Git.
+- Nessun commit o push eseguito.
+
+La CLI ha segnalato anche che `auth.email.enable_signup` è deprecato e sarà rimosso in una versione futura. Non è stata modificata la configurazione Auth.
+
+## 7. Punti da completare prima dell’applicazione
+
+| Elemento | Stato / azione richiesta |
 | --- | --- |
-| `public.finance_state` | Creata vuota con colonne `user_id`, `revision`, `payload`, `updated_at`; `user_id` è PK e FK verso `auth.users(id) ON DELETE CASCADE`. Include vincoli su revisione e tipo JSON. |
-| PK e FK della tabella | PostgreSQL crea l'indice della chiave primaria e il vincolo `finance_state_user_id_fkey`. Non è aggiunto un indice separato perché la FK coincide con la PK. |
-| RLS su `public.finance_state` | Attivata. |
-| Policy `finance state owner read` | Consente `SELECT` solo quando `user_id = auth.uid()`. Non ci sono policy client per `INSERT`, `UPDATE` o `DELETE`. |
-| Privilegi di `public.finance_state` | Revoca dei privilegi a `PUBLIC`, `anon` e `authenticated`; concessione del solo `SELECT` ad `authenticated`. |
-| Schema `private` | Creato se non esiste. Se fosse già presente, la migrazione ne revoca i privilegi a `PUBLIC`, `anon` e `authenticated`. |
-| `private.valid_iso_date(text)` | Funzione di validazione delle date; accesso client revocato. |
-| `private.valid_finance_payload(jsonb)` | Funzione di validazione della struttura e dei valori del documento; accesso client revocato. |
-| `public.save_finance_state(bigint, jsonb)` | RPC `SECURITY DEFINER` con `search_path` vuoto; salva solo per `auth.uid()` e applica il controllo di revisione. Esecuzione concessa solo ad `authenticated`. |
-| `public.delete_my_account(text)` | RPC `SECURITY DEFINER` con `search_path` vuoto; elimina solo l'identità di `auth.uid()` dopo autenticazione recente e conferma esplicita. Esecuzione concessa solo ad `authenticated`. |
+| Identità progetto e regione | Verificate; usare solo il Ref riportato sopra. |
+| Database nuovo senza tabelle finanziarie | Verificato per `public` e `private`; un account Auth presente è stato lasciato intatto. |
+| Migrazione remota | Non applicata. |
+| Dry-run | Superato; propone solo la migrazione richiesta. |
+| Piano Supabase Free | Non leggibile dalla CLI usata; verificare nel dashboard prima di proseguire. |
+| Backup applicativo PostgreSQL 17 | Client ufficiale verificato e procedura locale predisposta; dump non ancora creati perché serve la connection string Session Pooler con password, da immettere solo nel prompt nascosto. `auth` e ogni schema fuori da `public` sono esclusi. |
 
-La migrazione SQL non inserisce dati finanziari o demo. Le istruzioni `INSERT` sono nel corpo della RPC di salvataggio e vengono eseguite solo quando l'app effettua una scrittura. Non vengono create tabelle `profiles` o tabelle relazionali. Al primo `db push`, Supabase CLI può creare anche la propria tabella di cronologia `supabase_migrations.schema_migrations`.
-
-Le funzioni sono dichiarate `CREATE OR REPLACE`: in un database davvero nuovo non dovrebbero sostituire funzioni preesistenti. La migrazione non è idempotente per la tabella e la policy: non va eseguita manualmente e poi di nuovo tramite CLI.
-
-## Separazione locale e remota
-
-[`supabase/config.toml`](../supabase/config.toml) configura lo stack locale: porta PostgreSQL `54322` e URL di Auth `localhost`. `project_id = "myfinance"` è un identificatore dello stack locale, non un collegamento al progetto remoto.
-
-`.env.local` configura l'app locale con URL e chiavi pubbliche Supabase, ma è escluso da Git e non è tracciato. Il Project Ref remoto va preso dal dashboard; non va dedotto dal nome `myfinance`. I test pgTAP eseguiti in precedenza hanno indicato come target `127.0.0.1:54322`.
-
-## Procedura proposta: comandi non ancora eseguiti
-
-Sostituire `<PROJECT_REF>` con il Project Ref mostrato nel dashboard Supabase. L'autenticazione CLI richiede un Personal Access Token; alcune operazioni possono anche richiedere la password database. Inserire le credenziali solo nel prompt CLI, mai in chat o nei file versionati.
-
-```bash
-npx --yes --package supabase@3.5.0 supabase login
-npx --yes --package supabase@3.5.0 supabase migration list --remote=<PROJECT_REF>
-```
-
-Prima del push, predisporre un dump di schema e uno dei dati:
-
-```bash
-mkdir -p backups
-npx --yes --package supabase@3.5.0 supabase db dump --remote=<PROJECT_REF> --file backups/myfinance-pre-migration-schema.sql
-npx --yes --package supabase@3.5.0 supabase db dump --remote=<PROJECT_REF> --data-only --file backups/myfinance-pre-migration-data.sql
-```
-
-I file di backup possono contenere dati finanziari: custodirli privatamente, preferibilmente su supporto cifrato, e non aggiungerli a Git. La CLI esclude dal dump standard gli schemi Supabase gestiti, tra cui `auth`; questi dump non sono quindi un backup completo delle identità o delle impostazioni Auth.
-
-Anteprima delle migrazioni che verrebbero applicate:
-
-```bash
-npx --yes --package supabase@3.5.0 supabase db push --dry-run --remote=<PROJECT_REF>
-```
-
-Dopo aver controllato cronologia, backup e anteprima, e soltanto dopo autorizzazione esplicita, il comando di applicazione sarebbe:
-
-```bash
-npx --yes --package supabase@3.5.0 supabase db push --remote=<PROJECT_REF>
-```
-
-Non applicare manualmente lo stesso SQL prima del `db push`, altrimenti la cronologia Supabase potrebbe non corrispondere allo schema remoto.
-
-## Verifiche successive proposte
-
-Dopo l'applicazione autorizzata, controllare:
-
-1. La cronologia con `supabase migration list --remote=<PROJECT_REF>`.
-2. Esistenza di `public.finance_state`, PK/FK, RLS, policy e RPC.
-3. Privilegi effettivi: `authenticated` può leggere tramite RLS, ma non scrivere direttamente; `anon` non può accedere.
-4. I 35 test pgTAP sullo stack locale pulito e un test funzionale autenticato dopo l'approvazione.
-
-I test con utenti sintetici vanno eseguiti solo sul database locale, non sul progetto remoto.
-
-## Autorizzazioni richieste
-
-Prima di qualunque collegamento remoto o comando che lo contatta, serve autorizzazione per:
-
-- autenticare Supabase CLI;
-- leggere cronologia migrazioni remota;
-- creare e scaricare i dump di backup;
-- eseguire il `dry-run` remoto.
-
-L'applicazione effettiva con `db push` è un'operazione distinta che modifica lo schema remoto e richiede una tua approvazione esplicita separata. In questa fase non è stata eseguita nessuna di queste operazioni.
-
-## Note aperte
-
-- `docs/revisione-sicurezza-migrazioni-supabase.md` riporta ancora 34 asserzioni; il file SQL di test attuale ne contiene 35.
-- La CLI ha segnalato che `auth.email.enable_signup` in `supabase/config.toml` è deprecato. Non è un blocco della migrazione, ma la configurazione locale andrà aggiornata separatamente.
-
-## Riferimenti Supabase
-
-- [Deploy database migrations](https://supabase.com/docs/guides/deployment/database-migrations)
-- [Supabase CLI: `db push` e `db dump`](https://supabase.com/docs/reference/cli/supabase-config)
-- [Comandi contro progetti locali e hosted](https://supabase.com/docs/guides/local-development/local-and-hosted-projects)
+L’applicazione effettiva richiederà ancora un’autorizzazione separata. Prima di applicare è inoltre necessario completare e validare i dump locali, poi confermare nel dashboard il piano Free. Nessun dump remoto è stato eseguito in questo aggiornamento e nessuna modifica remota è stata fatta.

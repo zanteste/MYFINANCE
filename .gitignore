@@ -16,3 +16,6 @@ backups/
 *.backup.*
 myfinance-backup*.json
 myfinance-movimenti*.csv
+
+# Supabase CLI temporanei
+supabase/.temp/

@@ -83,12 +83,29 @@ export function parseFinanceData(value:unknown):FinanceData{
  const occurrenceKeys=new Set<string>();for(const occurrence of data.recurringOccurrences){const key=`${occurrence.paymentId}:${occurrence.dueDate}`;if(occurrenceKeys.has(key))fail('ricorrenza duplicata per data');occurrenceKeys.add(key)}
  return data;
 }
-const KEY='myfinance-v1',DEMO_KEY='myfinance-demo-v1',MODE_KEY='myfinance-storage-mode';
+const KEY='myfinance-v1',USER_KEY_PREFIX='myfinance-v1:user:',LEGACY_OWNER_KEY='myfinance-v1:legacy-owner',DEMO_KEY='myfinance-demo-v1',MODE_KEY='myfinance-storage-mode';
 export type StorageMode='real'|'demo';
+const userKey=(userId:string)=>`${USER_KEY_PREFIX}${encodeURIComponent(userId)}`;
 export function loadStorageMode():StorageMode{return typeof window!=='undefined'&&localStorage.getItem(MODE_KEY)==='demo'?'demo':'real'}
-export function loadData(mode:StorageMode='real'):FinanceData{if(typeof window==='undefined')return initialData;try{const x=localStorage.getItem(mode==='demo'?DEMO_KEY:KEY);return x?parseFinanceData(JSON.parse(x)):initialData}catch{return initialData}}
-export function saveData(d:FinanceData,mode:StorageMode='real'){localStorage.setItem(mode==='demo'?DEMO_KEY:KEY,JSON.stringify(d));localStorage.setItem(MODE_KEY,mode)}
+export function loadData(mode:StorageMode='real',userId?:string):FinanceData{if(typeof window==='undefined')return initialData;try{const key=mode==='demo'?DEMO_KEY:userId?userKey(userId):KEY,x=localStorage.getItem(key);return x?parseFinanceData(JSON.parse(x)):initialData}catch{return initialData}}
+export function saveData(d:FinanceData,mode:StorageMode='real',userId?:string){const key=mode==='demo'?DEMO_KEY:userId?userKey(userId):KEY;localStorage.setItem(key,JSON.stringify(d));localStorage.setItem(MODE_KEY,mode)}
 export function activateStorageMode(mode:StorageMode){localStorage.setItem(MODE_KEY,mode)}
 export function removeDemoData(){localStorage.removeItem(DEMO_KEY);localStorage.setItem(MODE_KEY,'real')}
+export function hasUserData(userId:string):boolean{return typeof window!=='undefined'&&Boolean(userId)&&localStorage.getItem(userKey(userId))!==null}
+/** True when the old browser-wide archive exists and this account has no scoped copy. */
+export function hasLegacyDataToMigrate(userId:string):boolean{if(typeof window==='undefined'||!userId||localStorage.getItem(KEY)===null||localStorage.getItem(userKey(userId))!==null)return false;const assignedOwner=localStorage.getItem(LEGACY_OWNER_KEY);return assignedOwner===null||assignedOwner===userId}
+/** Copies (never moves) the unscoped archive after caller confirmation; refuses to overwrite an account archive. */
+export function migrateLegacyDataToUser(userId:string,confirmed:boolean):{status:'migrated'|'missing'|'already-exists'|'confirmation-required'|'belongs-to-another-account';data?:FinanceData}{
+ if(typeof window==='undefined'||!userId) return{status:'missing'};
+ if(!confirmed)return{status:'confirmation-required'};
+ const assignedOwner=localStorage.getItem(LEGACY_OWNER_KEY);if(assignedOwner!==null&&assignedOwner!==userId)return{status:'belongs-to-another-account'};
+ const scopedKey=userKey(userId),existing=localStorage.getItem(scopedKey);
+ if(existing!==null)return{status:'already-exists',data:parseFinanceData(JSON.parse(existing))};
+ const legacy=localStorage.getItem(KEY);if(legacy===null)return{status:'missing'};
+ const data=parseFinanceData(JSON.parse(legacy));
+ localStorage.setItem(LEGACY_OWNER_KEY,userId);
+ localStorage.setItem(scopedKey,JSON.stringify(data));
+ return{status:'migrated',data};
+}
 export const expenseCategories=['Casa','Bollette','Alimentari','Trasporti','Auto','Salute','Shopping','Abbigliamento','Ristoranti','Tempo libero','Abbonamenti','Viaggi','Regali','Imprevisti','Rate','Altro'];
 export const incomeCategories=['Stipendio','Tredicesima','Quattordicesima','Rimborsi','Entrate extra','Interessi','Altro'];
