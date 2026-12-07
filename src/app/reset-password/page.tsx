@@ -1,0 +1,5 @@
+import {redirect} from 'next/navigation';
+import {updatePassword} from '@/app/auth/actions';
+import {createClient} from '@/lib/supabase/server';
+import {isSupabaseConfigured} from '@/lib/supabase/config';
+export default async function ResetPasswordPage({searchParams}:{searchParams:Promise<{error?:string}>}){if(!isSupabaseConfigured())redirect('/');const supabase=await createClient(),{data,error}=await supabase.auth.getClaims();if(error||!data?.claims)redirect('/login');const params=await searchParams;return <main className="mx-auto min-h-screen max-w-lg px-4 py-16"><section className="card p-6"><h1 className="text-xl font-semibold">Imposta una nuova password</h1>{params.error&&<p role="alert" className="mt-3 text-sm text-[#ff9a91]">La password deve avere almeno 8 caratteri oppure si è verificato un errore.</p>}<form action={updatePassword} className="mt-5 space-y-3"><label className="block space-y-1.5 text-xs text-[#aaa]">Nuova password<input className="field" name="password" type="password" minLength={8} autoComplete="new-password" required/></label><button className="btn btn-primary w-full">Aggiorna password</button></form></section></main>}
