@@ -193,3 +193,34 @@ body{background:var(--app-bg);color:var(--app-text);font-family:Inter,-apple-sys
 .finance-content svg{flex-shrink:0}
 @media(max-width:767px){.finance-sidebar{width:min(86vw,310px)!important;padding:18px 13px!important;box-shadow:18px 0 50px rgba(0,0,0,.35)}.finance-content{padding:21px 14px calc(105px + env(safe-area-inset-bottom))!important}.finance-topbar{min-height:66px!important;flex-wrap:wrap;gap:7px!important;padding:9px 13px!important}.finance-topbar>div:first-child{min-width:0;flex:1}.finance-topbar>div:first-child>div{min-width:0}.finance-topbar>div:last-child{width:100%;justify-content:flex-end;gap:6px!important}.finance-topbar>div:last-child select{max-width:132px!important;min-height:36px;font-size:10px!important}.finance-topbar>div:last-child .btn-primary{min-height:36px!important;padding:7px 9px!important}.finance-content .finance-metric{min-height:112px;padding:14px!important}.finance-content .finance-period-card{padding:17px!important}.finance-content .finance-period-card>div:nth-child(2){gap:12px!important}.finance-content .card{border-radius:13px!important}.finance-content .card.p-5{padding:16px!important}.finance-content .card.p-4{padding:13px!important}.finance-content .row{gap:9px!important}.finance-mobile-nav{position:fixed;z-index:25;right:10px;bottom:calc(9px + env(safe-area-inset-bottom));left:10px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1px solid rgba(131,151,137,.2);border-radius:16px;background:rgba(20,24,21,.96);padding:7px 4px;box-shadow:0 12px 35px rgba(0,0,0,.42);backdrop-filter:blur(18px)}.finance-mobile-nav button{display:flex;min-width:0;min-height:48px;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;border-radius:10px;background:transparent;color:#89948c;font-size:9px}.finance-mobile-nav button.is-active{background:rgba(56,199,154,.1);color:#78dbb7}.finance-mobile-nav button span{overflow:hidden;max-width:100%;text-overflow:ellipsis;white-space:nowrap}.finance-account-list{grid-template-columns:1fr}.finance-heading{margin-bottom:17px!important}.finance-content .grid-cols-3{grid-template-columns:repeat(2,minmax(0,1fr))}.finance-content .row>button{min-width:0}.finance-content .row>div.text-right{max-width:115px}.finance-content footer{gap:12px;font-size:9px!important}.finance-content footer span:last-child{text-align:right}}
 @media(max-width:390px){.finance-topbar>div:last-child select{max-width:105px!important}.finance-topbar>div:last-child .btn-primary{gap:5px!important}.finance-content .finance-metric>div:nth-child(2){font-size:19px!important}.finance-content .finance-account-card>strong{font-size:11px}}
+
+
+/* Menu laterale comprimibile su desktop */
+@media(min-width:768px){
+  .finance-sidebar.sidebar-collapsed{width:76px!important;padding-left:10px!important;padding-right:10px!important}
+  .finance-sidebar.sidebar-collapsed .sidebar-label,
+  .finance-sidebar.sidebar-collapsed .sidebar-emergency,
+  .finance-sidebar.sidebar-collapsed .sidebar-profile-label{display:none!important}
+  .finance-sidebar.sidebar-collapsed>div:first-child{justify-content:center!important;margin-bottom:34px!important;padding-left:0!important;padding-right:0!important}
+  .finance-sidebar.sidebar-collapsed nav .nav-item{justify-content:center!important;padding-left:0!important;padding-right:0!important}
+  .finance-sidebar.sidebar-collapsed .mt-5.flex{justify-content:center!important;padding-left:0!important;padding-right:0!important}
+}
+
+
+@media(min-width:768px){
+  .finance-sidebar.sidebar-collapsed .mt-5.flex{
+    justify-content:center!important;
+    gap:0!important;
+  }
+  .finance-sidebar.sidebar-collapsed .mt-5.flex>div.grid{
+    width:36px!important;
+    min-width:36px!important;
+    height:36px!important;
+    flex:none!important;
+    border-radius:50%!important;
+  }
+  .finance-sidebar.sidebar-collapsed .mt-5.flex>form,
+  .finance-sidebar.sidebar-collapsed .mt-5.flex>svg{
+    display:none!important;
+  }
+}
