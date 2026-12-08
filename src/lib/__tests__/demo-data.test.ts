@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {createDemoData} from '../demo-data.ts';
 import {activateStorageMode,hasLegacyDataToMigrate,hasUserData,initialData,loadData,loadStorageMode,migrateLegacyDataToUser,removeDemoData,saveData} from '../store.ts';
 
+const testAccount={id:"main",name:"Conto test",type:"Conto personale",openingBalance:0,balance:0,updatedAt:"2026-12-01"};
+
 function withStorage<T>(run:()=>T):T{
  const values=new Map<string,string>(),originalWindow=Object.getOwnPropertyDescriptor(globalThis,'window'),originalStorage=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
  Object.defineProperty(globalThis,'window',{configurable:true,value:{}});
@@ -42,7 +44,7 @@ describe('ambiente dimostrativo isolato',()=>{
   Object.defineProperty(globalThis,'window',{configurable:true,value:{}});
   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:(key:string)=>values.get(key)??null,setItem:(key:string,value:string)=>values.set(key,value),removeItem:(key:string)=>values.delete(key)}});
   try{
-   const real={...initialData,transactions:[{id:'real-1',description:'DATO REALE',amount:12,date:'2026-12-01',type:'income' as const,category:'Altro',account:'main',note:'',shared:false,personalShare:12}]};
+   const real={...initialData,accounts:[testAccount],transactions:[{id:'real-1',description:'DATO REALE',amount:12,date:'2026-12-01',type:'income' as const,category:'Altro',account:'main',note:'',shared:false,personalShare:12}]};
    saveData(real,'real');saveData(createDemoData(new Date('2026-12-07T12:00:00')),'demo');activateStorageMode('demo');
    assert.equal(loadStorageMode(),'demo');assert.equal(loadData('real').transactions[0].id,'real-1');assert.ok(loadData('demo').transactions.length>100);
    removeDemoData();assert.equal(loadStorageMode(),'real');assert.equal(loadData('real').transactions[0].id,'real-1');assert.equal(loadData('demo').transactions.length,0);
@@ -52,8 +54,8 @@ describe('ambiente dimostrativo isolato',()=>{
   }
  });
  it('isola le copie reali quando cambia account',()=>withStorage(()=>{
-  const accountA={...initialData,transactions:[{id:'a-only',description:'DATO ACCOUNT A',amount:12,date:'2026-12-01',type:'income' as const,category:'Altro',account:'main',note:'',shared:false,personalShare:12}]};
-  const accountB={...initialData,transactions:[{id:'b-only',description:'DATO ACCOUNT B',amount:18,date:'2026-12-02',type:'income' as const,category:'Altro',account:'main',note:'',shared:false,personalShare:18}]};
+  const accountA={...initialData,accounts:[testAccount],transactions:[{id:'a-only',description:'DATO ACCOUNT A',amount:12,date:'2026-12-01',type:'income' as const,category:'Altro',account:'main',note:'',shared:false,personalShare:12}]};
+  const accountB={...initialData,accounts:[testAccount],transactions:[{id:'b-only',description:'DATO ACCOUNT B',amount:18,date:'2026-12-02',type:'income' as const,category:'Altro',account:'main',note:'',shared:false,personalShare:18}]};
   saveData(accountA,'real','auth-user-a');saveData(accountB,'real','auth-user-b');
   assert.equal(hasUserData('auth-user-a'),true);assert.equal(hasUserData('auth-user-c'),false);
   assert.equal(loadData('real','auth-user-a').transactions[0].id,'a-only');
@@ -61,7 +63,7 @@ describe('ambiente dimostrativo isolato',()=>{
   assert.equal(loadData('real','auth-user-c').transactions.length,0);
  }));
  it('migra la copia legacy solo dopo conferma, senza rimuoverla o riassegnarla ad altri account',()=>withStorage(()=>{
-  const legacy={...initialData,transactions:[{id:'legacy-only',description:'ARCHIVIO PRECEDENTE',amount:23,date:'2026-12-03',type:'income' as const,category:'Altro',account:'main',note:'',shared:false,personalShare:23}]};
+  const legacy={...initialData,accounts:[testAccount],transactions:[{id:'legacy-only',description:'ARCHIVIO PRECEDENTE',amount:23,date:'2026-12-03',type:'income' as const,category:'Altro',account:'main',note:'',shared:false,personalShare:23}]};
   saveData(legacy,'real');assert.equal(hasLegacyDataToMigrate('auth-user-a'),true);
   assert.equal(migrateLegacyDataToUser('auth-user-a',false).status,'confirmation-required');
   assert.equal(loadData('real','auth-user-a').transactions.length,0);
@@ -73,7 +75,7 @@ describe('ambiente dimostrativo isolato',()=>{
   assert.equal(loadData('real','auth-user-b').transactions.length,0);
  }));
  it('mantiene demo e archivi reali per utente separati anche dopo la migrazione legacy',()=>withStorage(()=>{
-  const personal={...initialData,transactions:[{id:'personal-only',description:'ARCHIVIO ACCOUNT',amount:19,date:'2026-12-04',type:'income' as const,category:'Altro',account:'main',note:'',shared:false,personalShare:19}]};
+  const personal={...initialData,accounts:[testAccount],transactions:[{id:'personal-only',description:'ARCHIVIO ACCOUNT',amount:19,date:'2026-12-04',type:'income' as const,category:'Altro',account:'main',note:'',shared:false,personalShare:19}]};
   saveData(personal,'real','auth-user-a');saveData(createDemoData(new Date('2026-12-07T12:00:00')),'demo');activateStorageMode('demo');
   assert.equal(loadData('real','auth-user-a').transactions[0].id,'personal-only');
   assert.ok(loadData('demo').transactions.length>100);

@@ -34,7 +34,8 @@ describe('archivio cloud e schema RLS',()=>{
   await assert.rejects(saveRemoteFinanceState(clientFor('A'),Number.MAX_SAFE_INTEGER+1,initialData),/Revisione/);
  });
  it('rifiuta JSON malformato, importi fuori intervallo e owner fornito dal client',()=>{
-  const good=parseFinanceData(initialData);
+  const testAccount={id:"test-account",name:"Conto test",type:"Conto personale",openingBalance:0,balance:0,updatedAt:"2026-12-01"};
+  const good=parseFinanceData({...initialData,accounts:[testAccount]});
   const tx={id:'tx-test',description:'Test',amount:12,date:'2026-12-01',type:'expense' as const,category:'Casa',account:good.accounts[0].id,note:'',shared:false,personalShare:12};
   assert.throws(()=>parseFinanceData({...good,owner_id:'other-user'}),/proprietario non ammesso/);
   assert.throws(()=>parseFinanceData({...good,accounts:[{...good.accounts[0],balance:NaN}]}),/balance/);
@@ -44,7 +45,7 @@ describe('archivio cloud e schema RLS',()=>{
   assert.throws(()=>parseFinanceData({...good,categoryBudgets:{Casa:-1}}),/categoryBudgets/);
  });
  it('esporta e ripristina lo stesso archivio senza perdere i default storici',()=>{
-  const data=parseFinanceData({...initialData,transactions:[{id:'backup-tx',description:'Test backup',amount:3.5,date:'2026-12-01',type:'expense',category:'Casa',account:'main',note:'',shared:false,personalShare:3.5}]});
+  const data=parseFinanceData({...initialData,accounts:[{id:'backup-account',name:'Conto backup',type:'Conto personale',openingBalance:0,balance:0,updatedAt:'2026-12-01'}],transactions:[{id:'backup-tx',description:'Test backup',amount:3.5,date:'2026-12-01',type:'expense',category:'Casa',account:'backup-account',note:'',shared:false,personalShare:3.5}]});
   const restored=parseFinanceData(JSON.parse(JSON.stringify(data)));
   assert.deepEqual(restored,data);assert.equal(restored.transactions[0].amount,3.5);
  });
